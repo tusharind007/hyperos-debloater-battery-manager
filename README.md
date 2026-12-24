@@ -62,7 +62,9 @@ Because this utility is an **unsigned, freshly built PyInstaller executable** th
 - If you prefer not to run a prebuilt binary, run directly from source (`python main.py`) or build locally with `build_exe.ps1`.
 
 ## How to Verify This Is Safe
-The entire codebase is small, readable, and has **zero third-party runtime dependencies** — no telemetry, no analytics, no auto-updater, and **zero background network calls** (the only network request in the entire app is `dl.google.com/android/repository/platform-tools-latest-*.zip`, triggered *only* when you explicitly click **Download Official ADB**).
+The entire codebase is small, readable, and has **zero third-party runtime dependencies** — no telemetry, no analytics, and no automatic binary downloading/self-replacement. Only two official HTTPS endpoints can ever be contacted:
+1. `https://api.github.com/repos/tusharind007/hyperos-debloater-battery-manager/releases/latest` — read-only version check for the **update available** notification banner (disable anytime via **Help → Check for Updates on Startup**).
+2. `https://dl.google.com/android/repository/platform-tools-latest-*.zip` — official ADB download, triggered *only* when you explicitly click **Download Official ADB**.
 - [main.py](main.py) — Launches the Tk window (Windows DPI awareness only).
 - [gui.py](gui.py) — Desktop UI only; delegates all device actions to `adb_engine.py`.
 - [adb_engine.py](adb_engine.py) — Every ADB command issued by the app is visible here:

@@ -20,7 +20,7 @@ jobs:
           python-version: "3.12"
 
       - name: Bytecode compile check
-        run: python -m py_compile main.py gui.py adb_engine.py tests/test_adb_engine.py
+        run: python -m py_compile main.py gui.py adb_engine.py updater.py tests/test_adb_engine.py tests/test_updater.py
 
       - name: Validate packages_db.json
         run: python -c "import json; json.load(open('packages_db.json', encoding='utf-8')); print('packages_db.json OK')"

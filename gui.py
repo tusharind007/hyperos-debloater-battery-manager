@@ -7,18 +7,21 @@ HyperOS 4.0 / Android 17 (smart suspend + appops + Doze + battery tweaks).
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import queue
 import threading
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 from typing import Callable, Dict, List, Optional, Set
 
 from adb_engine import AdbEngine, DeviceInfo, PackageEntry
+from updater import UpdateCheckResult, check_for_updates
 
 APP_TITLE = "HyperOS Debloater & Battery Manager"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 UNCHECKED = "☐"
 CHECKED = "☑"
@@ -36,6 +39,8 @@ class HyperOSManagerApp:
         self.ui_queue: "queue.Queue[Callable[[], None]]" = queue.Queue()
         self.busy = False
         self._prompted_adb_download = False
+        self._latest_update: Optional[UpdateCheckResult] = None
+        self.auto_check_updates_var = tk.BooleanVar(value=self._load_pref("auto_check_updates", True))
 
         # In-memory state
         self.device_info = DeviceInfo()
@@ -55,6 +60,9 @@ class HyperOSManagerApp:
         self.root.after(80, self._poll_queue)
         # Auto-connect on startup
         self.root.after(200, self.refresh_all)
+        # Non-blocking update notification check on startup (if enabled)
+        if self.auto_check_updates_var.get():
+            self.root.after(1600, lambda: self.action_check_updates(silent=True))
 
     # ------------------------------------------------------------------ Styling
     def _apply_window_icon(self) -> None:
@@ -112,6 +120,13 @@ class HyperOSManagerApp:
         menubar.add_cascade(label="Device", menu=device_menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
+        help_menu.add_command(label="Check for Updates...", command=lambda: self.action_check_updates(silent=False))
+        help_menu.add_checkbutton(
+            label="Check for Updates on Startup",
+            variable=self.auto_check_updates_var,
+            command=self._save_update_pref,
+        )
+        help_menu.add_separator()
         help_menu.add_command(label="HyperOS 4.0 / Android 17 Notes", command=self.show_hyperos_tips)
         help_menu.add_command(label="About", command=self.show_about)
         menubar.add_cascade(label="Help", menu=help_menu)
@@ -120,17 +135,42 @@ class HyperOSManagerApp:
 
     # ------------------------------------------------------------------- Layout
     def _build_layout(self) -> None:
-        container = ttk.Frame(self.root, padding=8)
-        container.pack(fill=tk.BOTH, expand=True)
+        # Hidden notification banner shown only when a newer GitHub release is found
+        self.update_banner = tk.Frame(self.root, bg="#fff4e5", highlightthickness=1, highlightbackground="#f7b267")
+        self.update_banner_var = tk.StringVar(value="")
+        tk.Label(
+            self.update_banner,
+            textvariable=self.update_banner_var,
+            bg="#fff4e5",
+            fg="#7a2e0e",
+            font=("Segoe UI", 9, "bold"),
+            padx=12,
+            pady=6,
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            self.update_banner,
+            text="Dismiss",
+            style="Tool.TButton",
+            command=self.update_banner.pack_forget,
+        ).pack(side=tk.RIGHT, padx=(4, 10), pady=4)
+        ttk.Button(
+            self.update_banner,
+            text="View & Download",
+            style="Accent.TButton",
+            command=self._open_update_page,
+        ).pack(side=tk.RIGHT, padx=4, pady=4)
 
-        container.columnconfigure(0, weight=0, minsize=270)
-        container.columnconfigure(1, weight=1, minsize=560)
-        container.columnconfigure(2, weight=0, minsize=230)
-        container.rowconfigure(0, weight=1)
+        self.main_container = ttk.Frame(self.root, padding=8)
+        self.main_container.pack(fill=tk.BOTH, expand=True)
 
-        self._build_left_panel(container)
-        self._build_center_panel(container)
-        self._build_right_panel(container)
+        self.main_container.columnconfigure(0, weight=0, minsize=270)
+        self.main_container.columnconfigure(1, weight=1, minsize=560)
+        self.main_container.columnconfigure(2, weight=0, minsize=230)
+        self.main_container.rowconfigure(0, weight=1)
+
+        self._build_left_panel(self.main_container)
+        self._build_center_panel(self.main_container)
+        self._build_right_panel(self.main_container)
 
     # --------------------------------------------------------------- Left Panel
     def _build_left_panel(self, parent: ttk.Frame) -> None:
@@ -1250,6 +1290,71 @@ class HyperOSManagerApp:
         folder = str(Path(__file__).resolve().parent)
         if hasattr(os, "startfile"):
             os.startfile(folder)
+
+    def _prefs_path(self) -> Path:
+        return self.engine._fallback_tools_dir() / "config.json"
+
+    def _load_pref(self, key: str, default):
+        try:
+            data = json.loads(self._prefs_path().read_text(encoding="utf-8"))
+            return data.get(key, default)
+        except Exception:
+            return default
+
+    def _save_update_pref(self) -> None:
+        path = self._prefs_path()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = {}
+            if path.is_file():
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                except Exception:
+                    data = {}
+            data["auto_check_updates"] = bool(self.auto_check_updates_var.get())
+            path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _open_update_page(self) -> None:
+        if self._latest_update:
+            webbrowser.open(self._latest_update.release_url)
+
+    def action_check_updates(self, silent: bool = False) -> None:
+        def _worker() -> None:
+            res = check_for_updates(APP_VERSION)
+
+            def _apply() -> None:
+                if not res.ok:
+                    if not silent:
+                        self.log(f"[UPDATE] {res.error}")
+                        messagebox.showwarning(APP_TITLE, f"Could not check for updates.\n\n{res.error}")
+                    return
+
+                if res.update_available:
+                    self._latest_update = res
+                    self.update_banner_var.set(
+                        f"New update available: v{res.latest_version}  (you are on v{APP_VERSION})"
+                    )
+                    if not self.update_banner.winfo_ismapped():
+                        self.update_banner.pack(side=tk.TOP, fill=tk.X, before=self.main_container)
+                    self.log(f"Update available: v{res.latest_version} → {res.release_url}")
+                    if not silent:
+                        notes = f"\n\nRelease notes:\n{res.release_notes}" if res.release_notes else ""
+                        if messagebox.askyesno(
+                            "Update Available",
+                            f"A new version (v{res.latest_version}) is available!\n"
+                            f"You are currently running v{APP_VERSION}.{notes}\n\n"
+                            "Open the GitHub download page now?",
+                        ):
+                            webbrowser.open(res.release_url)
+                elif not silent:
+                    self.log(f"Up to date (v{APP_VERSION}).")
+                    messagebox.showinfo(APP_TITLE, f"You're running the latest version (v{APP_VERSION}).")
+
+            self._post(_apply)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def show_hyperos_tips(self) -> None:
         messagebox.showinfo(

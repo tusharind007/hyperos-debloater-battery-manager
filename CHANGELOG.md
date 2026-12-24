@@ -2,6 +2,12 @@
 
 All notable changes to **HyperOS Debloater & Battery Manager** will be documented in this file.
 
+## [1.2.0] - 2026-12-24
+### Added
+- **Update notifications (GitHub Releases):** Non-blocking startup check displays an in-app banner with **View & Download** / **Dismiss** buttons whenever a newer release is published (never auto-downloads or overwrites the EXE).
+- Added **Help → Check for Updates...** and toggleable **Help → Check for Updates on Startup** (saved locally in `%LOCALAPPDATA%\HyperOS_Debloater\config.json`).
+- Added unit tests for semver parsing, URL trust validation, and offline handling (`tests/test_updater.py`).
+
 ## [1.1.0] - 2026-12-24
 ### Added
 - **One-click official Platform-Tools (ADB) downloader (Option A):** When ADB is missing, the app offers to download Google's official `platform-tools-latest-*.zip` directly from `https://dl.google.com/android/repository/` into `platform-tools/` beside the app (with zip-slip protection, writable-dir fallback to `%LOCALAPPDATA%\HyperOS_Debloater`, and executable bit restoration on macOS/Linux).
