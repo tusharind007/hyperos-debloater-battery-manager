@@ -1,0 +1,71 @@
+name: Release Build (Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build unsigned EXE (--noupx)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pyinstaller
+          python -m PyInstaller `
+            --noconfirm `
+            --clean `
+            --onefile `
+            --windowed `
+            --noupx `
+            --name "HyperOS_Debloater" `
+            --icon "assets/app.ico" `
+            --version-file "version_info.txt" `
+            --add-data "packages_db.json;." `
+            --add-data "assets/app.ico;assets" `
+            main.py
+          $hash = (Get-FileHash -Path "dist\HyperOS_Debloater.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  HyperOS_Debloater.exe" | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding ascii
+          Get-Content "dist\SHA256SUMS.txt"
+
+      - name: Upload unsigned artifact (for provenance & SignPath signing)
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyperOS_Debloater-windows-unsigned
+          path: |
+            dist/HyperOS_Debloater.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      # ------------------------------------------------------------------
+      # Enable after SignPath Foundation approves the project and you add
+      # SIGNPATH_API_TOKEN and SIGNPATH_ORG_ID to GitHub Actions Secrets:
+      # ------------------------------------------------------------------
+      # - name: Submit signing request to SignPath
+      #   uses: signpath/github-action-submit-signing-request@v3
+      #   with:
+      #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+      #     organization-id: '${{ secrets.SIGNPATH_ORG_ID }}'
+      #     project-slug: 'hyperos-debloater-battery-manager'
+      #     signing-policy-slug: 'release-signing'
+      #     github-artifact-id: '${{ steps.upload-unsigned.outputs.artifact-id }}'
+      #     wait-for-completion: true
+      #     output-artifact-directory: 'dist-signed'

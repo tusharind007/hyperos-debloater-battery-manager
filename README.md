@@ -50,8 +50,8 @@ Built with pure **Python 3 + Tkinter** (zero third-party runtime packages requir
 
 ---
 
-## Antivirus False Positives & Integrity Verification
-Because this utility is an **unsigned, freshly built PyInstaller executable** that invokes `adb`, Windows Defender or third-party antivirus tools may occasionally display a generic heuristic warning.
+## Antivirus False Positives, SmartScreen & Integrity Verification
+Because current releases are **unsigned, freshly built PyInstaller executables** that invoke `adb`, Windows Defender SmartScreen may show *"Windows protected your PC"* on first launch (click **More info → Run anyway**, or run from source with `python main.py`).
 
 - Builds use PyInstaller **`--noupx`** (no UPX packer) to reduce false positives.
 - Every release ships with **`SHA256SUMS.txt`**. Verify your download in PowerShell:
@@ -59,7 +59,14 @@ Because this utility is an **unsigned, freshly built PyInstaller executable** th
   Get-FileHash .\HyperOS_Debloater.exe -Algorithm SHA256
   ```
   Compare the output to the matching line in `SHA256SUMS.txt`.
-- If you prefer not to run a prebuilt binary, run directly from source (`python main.py`) or build locally with `build_exe.ps1`.
+- Automated Windows builds are defined in [.github/workflows/release.yml](.github/workflows/release.yml) for full build provenance.
+
+## Code Signing Policy
+This open-source project is preparing to apply for free code signing via [SignPath Foundation](https://signpath.org/). Until approved, all binaries are unsigned and verifiable via `SHA256SUMS.txt` or built directly from source.
+
+- **Committers & reviewers:** Repository maintainer (`tusharind007`).
+- **Build environment:** GitHub-hosted `windows-latest` runners via GitHub Actions.
+- **Privacy:** This program does not transfer user data to any external server; see the transparency section below for the only two optional HTTPS endpoints.
 
 ## How to Verify This Is Safe
 The entire codebase is small, readable, and has **zero third-party runtime dependencies** — no telemetry, no analytics, and no automatic binary downloading/self-replacement. Only two official HTTPS endpoints can ever be contacted:

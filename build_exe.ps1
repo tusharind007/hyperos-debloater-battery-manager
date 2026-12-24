@@ -19,10 +19,11 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "[2/3] Building standalone EXE..." -ForegroundColor Cyan
 $workDir = Join-Path $env:TEMP "hyperos_pyi_build"
 $specDir = Join-Path $env:TEMP "hyperos_pyi_spec"
-$rootDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
-$dbFile   = Join-Path $rootDir "packages_db.json"
-$iconFile = Join-Path $rootDir "assets\app.ico"
-$entry    = Join-Path $rootDir "main.py"
+$rootDir     = Split-Path -Parent $MyInvocation.MyCommand.Path
+$dbFile      = Join-Path $rootDir "packages_db.json"
+$iconFile    = Join-Path $rootDir "assets\app.ico"
+$versionFile = Join-Path $rootDir "version_info.txt"
+$entry       = Join-Path $rootDir "main.py"
 $pyiArgs = @(
     "-m", "PyInstaller",
     "--noconfirm",
@@ -38,6 +39,9 @@ $pyiArgs = @(
 )
 if (Test-Path $iconFile) {
     $pyiArgs += @("--icon", $iconFile, "--add-data", "${iconFile};assets")
+}
+if (Test-Path $versionFile) {
+    $pyiArgs += @("--version-file", $versionFile)
 }
 $pyiArgs += $entry
 python @pyiArgs
