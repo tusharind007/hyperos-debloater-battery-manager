@@ -1,0 +1,492 @@
+{
+  "version": "1.0.0",
+  "protected_prefixes": [
+    "android",
+    "com.android.systemui",
+    "com.android.settings",
+    "com.android.phone",
+    "com.android.updater",
+    "com.android.providers.",
+    "com.android.server.",
+    "com.miui.securitycenter",
+    "com.miui.powerkeeper",
+    "com.miui.core",
+    "com.miui.rom",
+    "com.miui.system",
+    "com.lbe.security.miui",
+    "com.xiaomi.finddevice",
+    "com.xiaomi.xmsf",
+    "com.xiaomi.account",
+    "com.google.android.gms",
+    "com.google.android.gsf",
+    "com.android.vending",
+    "com.mi.android.globallauncher"
+  ],
+  "packages": [
+    {
+      "package": "com.miui.msa.global",
+      "name": "MSA (MIUI System Ads)",
+      "tier": 1,
+      "category": "Ads & Telemetry",
+      "description": "Core Xiaomi ad-serving daemon that pushes system-wide ads and recommendations."
+    },
+    {
+      "package": "com.miui.analytics",
+      "name": "Xiaomi Analytics",
+      "tier": 1,
+      "category": "Ads & Telemetry",
+      "description": "Background usage tracking and telemetry service."
+    },
+    {
+      "package": "com.miui.daemon",
+      "name": "MiuiDaemon",
+      "tier": 1,
+      "category": "Ads & Telemetry",
+      "description": "Xiaomi background data-collection and diagnostics daemon (present on older MIUI/HyperOS)."
+    },
+    {
+      "package": "com.facebook.services",
+      "name": "Meta / Facebook Services",
+      "tier": 1,
+      "category": "Meta Bloat",
+      "description": "Preinstalled Meta background service."
+    },
+    {
+      "package": "com.facebook.appmanager",
+      "name": "Meta / Facebook App Manager",
+      "tier": 1,
+      "category": "Meta Bloat",
+      "description": "Preinstalled Meta silent updater/manager."
+    },
+    {
+      "package": "com.facebook.system",
+      "name": "Meta / Facebook App Installer",
+      "tier": 1,
+      "category": "Meta Bloat",
+      "description": "Preinstalled Meta app installer stub."
+    },
+    {
+      "package": "com.miui.bugreport",
+      "name": "Feedback / Bug Report",
+      "tier": 1,
+      "category": "Diagnostics",
+      "description": "Xiaomi bug reporting utility (often shares UID 1000 on HyperOS 4)."
+    },
+    {
+      "package": "com.bsp.catchlog",
+      "name": "CatchLog",
+      "tier": 1,
+      "category": "Diagnostics",
+      "description": "Vendor debug log collector (often shares UID 1000 on HyperOS 4)."
+    },
+    {
+      "package": "com.debug.loggerui",
+      "name": "MediaTek Debug Logger",
+      "tier": 1,
+      "category": "Diagnostics",
+      "description": "Developer modem/system logging interface."
+    },
+    {
+      "package": "com.miui.misightservice",
+      "name": "MiSight Diagnostics",
+      "tier": 1,
+      "category": "Diagnostics",
+      "description": "Xiaomi telemetry/crash diagnostic daemon (often shares UID 1000)."
+    },
+    {
+      "package": "com.miui.thirdappassistant",
+      "name": "Third-Party App Assistant",
+      "tier": 1,
+      "category": "Ads & Telemetry",
+      "description": "Background helper for tracking/prompting third-party apps."
+    },
+    {
+      "package": "com.miui.miservice",
+      "name": "Services & Feedback",
+      "tier": 1,
+      "category": "Diagnostics",
+      "description": "Xiaomi feedback and support app."
+    },
+    {
+      "package": "com.miui.yellowpage",
+      "name": "Yellow Pages",
+      "tier": 1,
+      "category": "Ads & Telemetry",
+      "description": "Caller ID / business directory lookup service."
+    },
+    {
+      "package": "com.mi.global.bbs",
+      "name": "Xiaomi Community",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Xiaomi forum app; known to hold large RAM and run in background."
+    },
+    {
+      "package": "com.mi.global.shop",
+      "name": "Mi Store",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Xiaomi shopping app."
+    },
+    {
+      "package": "com.xiaomi.mipicks",
+      "name": "GetApps",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Xiaomi app store that pushes promo notifications and duplicate updates."
+    },
+    {
+      "package": "com.xiaomi.discover",
+      "name": "System Apps Updater",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Separate updater for Xiaomi apps (can re-enable/update ads components)."
+    },
+    {
+      "package": "com.xiaomi.glgm",
+      "name": "Xiaomi Games",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Preinstalled game center/promo stub."
+    },
+    {
+      "package": "com.miui.android.fashiongallery",
+      "name": "Wallpaper Carousel",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Lock-screen rotating ad/article wallpaper feed."
+    },
+    {
+      "package": "com.mi.globalminusscreen",
+      "name": "App Vault",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Leftmost home-screen feed widget panel."
+    },
+    {
+      "package": "com.mi.appfinder",
+      "name": "App Finder / Drawer Search",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "App drawer search and suggestion/ad helper."
+    },
+    {
+      "package": "com.miui.player",
+      "name": "Mi Music",
+      "tier": 2,
+      "category": "Media & Utilities",
+      "description": "Ad-supported Xiaomi music player."
+    },
+    {
+      "package": "com.miui.videoplayer",
+      "name": "Mi Video",
+      "tier": 2,
+      "category": "Media & Utilities",
+      "description": "Ad-supported Xiaomi video player."
+    },
+    {
+      "package": "com.miui.cleaner",
+      "name": "Mi Cleaner",
+      "tier": 2,
+      "category": "Media & Utilities",
+      "description": "Ad-supported storage cleaner."
+    },
+    {
+      "package": "com.miui.hybrid",
+      "name": "Quick Apps",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Xiaomi instant web apps framework."
+    },
+    {
+      "package": "com.miui.hybrid.accessory",
+      "name": "Quick Apps Accessory",
+      "tier": 2,
+      "category": "Store & Promo",
+      "description": "Companion service for Quick Apps."
+    },
+    {
+      "package": "cn.wps.xiaomi.abroad.lite",
+      "name": "WPS Office Lite",
+      "tier": 2,
+      "category": "Media & Utilities",
+      "description": "Preinstalled WPS document viewer."
+    },
+    {
+      "package": "com.google.android.videos",
+      "name": "Google TV",
+      "tier": 2,
+      "category": "Media & Utilities",
+      "description": "Google TV movies & shows app."
+    },
+    {
+      "package": "com.android.browser",
+      "name": "Mi Browser",
+      "tier": 2,
+      "category": "Media & Utilities",
+      "description": "Preinstalled Xiaomi browser."
+    },
+    {
+      "package": "com.mi.globalbrowser",
+      "name": "Mi Browser (Global)",
+      "tier": 2,
+      "category": "Media & Utilities",
+      "description": "Preinstalled global Xiaomi browser."
+    },
+    {
+      "package": "com.miui.touchassistant",
+      "name": "Quick Ball",
+      "tier": 3,
+      "category": "Optional",
+      "description": "Floating shortcut ball."
+    },
+    {
+      "package": "com.microsoft.appmanager",
+      "name": "Link to Windows",
+      "tier": 3,
+      "category": "Optional Ecosystem",
+      "description": "Microsoft Phone Link integration."
+    },
+    {
+      "package": "com.microsoft.deviceintegrationservice",
+      "name": "Microsoft Device Integration",
+      "tier": 3,
+      "category": "Optional Ecosystem",
+      "description": "Companion service for Link to Windows."
+    },
+    {
+      "package": "com.microsoftsdk.crossdeviceservicebroker",
+      "name": "Microsoft Cross-Device Broker",
+      "tier": 3,
+      "category": "Optional Ecosystem",
+      "description": "Cross-device sync broker for Windows integration."
+    },
+    {
+      "package": "com.xiaomi.mi_connect_service",
+      "name": "Xiaomi Interconnectivity",
+      "tier": 3,
+      "category": "Optional Ecosystem",
+      "description": "Cross-device Xiaomi link service (often shares UID 1000)."
+    },
+    {
+      "package": "com.xiaomi.mirror",
+      "name": "Xiaomi Screen Mirror / Cast",
+      "tier": 3,
+      "category": "Optional Ecosystem",
+      "description": "Wireless display/desktop mirroring (often shares UID 1000)."
+    },
+    {
+      "package": "com.mi.healthglobal",
+      "name": "Mi Fitness",
+      "tier": 3,
+      "category": "Optional Ecosystem",
+      "description": "Xiaomi fitness & wearable companion app."
+    },
+    {
+      "package": "com.miui.cloudservice",
+      "name": "Xiaomi Cloud",
+      "tier": 3,
+      "category": "Xiaomi Cloud",
+      "description": "Xiaomi Cloud account sync service (keep if you use Mi Cloud backups)."
+    },
+    {
+      "package": "com.miui.cloudbackup",
+      "name": "Xiaomi Cloud Backup",
+      "tier": 3,
+      "category": "Xiaomi Cloud",
+      "description": "Backup engine for Xiaomi Cloud."
+    },
+    {
+      "package": "com.miui.micloudsync",
+      "name": "Xiaomi Cloud Sync",
+      "tier": 3,
+      "category": "Xiaomi Cloud",
+      "description": "Data sync adapter for Xiaomi Cloud."
+    },
+    {
+      "package": "com.xiaomi.payment",
+      "name": "Mi Coin / Payment",
+      "tier": 3,
+      "category": "Optional",
+      "description": "Xiaomi payment/coin plugin."
+    },
+    {
+      "package": "com.xiaomi.scanner",
+      "name": "Mi Scanner",
+      "tier": 3,
+      "category": "Optional",
+      "description": "QR/document scanner app."
+    },
+    {
+      "package": "com.miui.notes",
+      "name": "Mi Notes",
+      "tier": 3,
+      "category": "Optional",
+      "description": "Xiaomi Notes app."
+    },
+    {
+      "package": "com.miui.compass",
+      "name": "Mi Compass",
+      "tier": 3,
+      "category": "Optional",
+      "description": "Xiaomi Compass app."
+    },
+    {
+      "package": "com.miui.weather2",
+      "name": "Mi Weather",
+      "tier": 3,
+      "category": "Optional",
+      "description": "Xiaomi Weather app & widget."
+    },
+    {
+      "package": "com.miui.screenrecorder",
+      "name": "Screen Recorder",
+      "tier": 3,
+      "category": "Optional",
+      "description": "Built-in screen recorder."
+    },
+    {
+      "package": "com.android.soundrecorder",
+      "name": "Sound Recorder",
+      "tier": 3,
+      "category": "Optional",
+      "description": "Built-in audio recorder."
+    },
+    {
+      "package": "com.xiaomi.joyose",
+      "name": "Joyose (Game/Thermal Manager)",
+      "tier": 3,
+      "category": "Advanced / Caution",
+      "description": "Manages gaming FPS and thermal limits. Keep unless you know you want it off."
+    }
+  ],
+  "battery_settings": [
+    {
+      "key": "wifi_scan_always_enabled",
+      "namespace": "global",
+      "label": "Wi-Fi Background Scanning",
+      "recommended": "0",
+      "default": "1",
+      "impact": "High",
+      "description": "Stops Android from constantly scanning for Wi-Fi networks when Wi-Fi is off."
+    },
+    {
+      "key": "ble_scan_always_enabled",
+      "namespace": "global",
+      "label": "Bluetooth Background Scanning",
+      "recommended": "0",
+      "default": "1",
+      "impact": "High",
+      "description": "Stops background BLE beacon scanning when Bluetooth is off."
+    },
+    {
+      "key": "personalized_ad_enabled",
+      "namespace": "global",
+      "label": "Personalized Ad Flag",
+      "recommended": "0",
+      "default": "2",
+      "impact": "High",
+      "description": "Disables Xiaomi personalized ad profiling."
+    },
+    {
+      "key": "adaptive_sleep",
+      "namespace": "secure",
+      "label": "Screen Attention (Camera Check)",
+      "recommended": "0",
+      "default": "1",
+      "impact": "High",
+      "description": "Stops front camera polling to check if you are looking at the screen."
+    },
+    {
+      "key": "ambient_tilt_to_wake",
+      "namespace": "global",
+      "label": "Raise / Tilt to Wake",
+      "recommended": "0",
+      "default": "1",
+      "impact": "High",
+      "description": "Reduces sensor-hub wakeups when walking or picking up the phone."
+    },
+    {
+      "key": "mishare_auto_start_scan",
+      "namespace": "secure",
+      "label": "Xiaomi Share Auto-Scan",
+      "recommended": "0",
+      "default": "1",
+      "impact": "High",
+      "description": "Stops Xiaomi Share from scanning nearby devices in the background."
+    },
+    {
+      "key": "double_tap_to_wake",
+      "namespace": "secure",
+      "label": "Double-Tap to Wake",
+      "recommended": "0",
+      "default": "1",
+      "impact": "Medium",
+      "description": "Turns off always-active touch digitizer wakeup while screen is off."
+    },
+    {
+      "key": "OFFLINE_FIND_SCAN",
+      "namespace": "global",
+      "label": "Xiaomi Offline Find Scan",
+      "recommended": "0",
+      "default": "1",
+      "impact": "Medium",
+      "description": "Disables offline radio scanning for Xiaomi Find Device."
+    },
+    {
+      "key": "send_action_app_error",
+      "namespace": "secure",
+      "label": "Send App Error Reports",
+      "recommended": "0",
+      "default": "1",
+      "impact": "Low",
+      "description": "Stops sending background crash/error diagnostics."
+    },
+    {
+      "key": "ai_wlan_auto_download_status",
+      "namespace": "global",
+      "label": "AI Model Auto-Download (Wi-Fi)",
+      "recommended": "0",
+      "default": "1",
+      "impact": "Low",
+      "description": "Prevents automatic HyperOS AI model downloads over Wi-Fi."
+    },
+    {
+      "key": "haptic_feedback_enabled",
+      "namespace": "system",
+      "label": "System Haptic Feedback",
+      "recommended": "0",
+      "default": "1",
+      "impact": "Low",
+      "description": "Disables vibration feedback on taps/navigation."
+    },
+    {
+      "key": "window_animation_scale",
+      "namespace": "global",
+      "label": "Window Animation Scale (0.5x)",
+      "recommended": "0.5",
+      "default": "1.0",
+      "impact": "Low",
+      "description": "Speeds up window animations slightly (minor GPU/battery benefit)."
+    },
+    {
+      "key": "transition_animation_scale",
+      "namespace": "global",
+      "label": "Transition Animation Scale (0.5x)",
+      "recommended": "0.5",
+      "default": "1.0",
+      "impact": "Low",
+      "description": "Speeds up screen transitions slightly (minor GPU/battery benefit)."
+    }
+  ],
+  "doze_bloat_candidates": [
+    "com.miui.msa.global",
+    "com.miui.analytics",
+    "com.xiaomi.mipicks",
+    "com.xiaomi.discover",
+    "com.miui.player",
+    "com.xiaomi.aicr",
+    "com.milink.service",
+    "com.miui.weather2"
+  ]
+}

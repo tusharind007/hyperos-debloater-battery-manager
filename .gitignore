@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# PyInstaller build outputs
+build/
+dist/
+*.spec
+
+# Personal device backups, reports, and session scripts
+hyperos_backup_*.json
+hyperos_report_*.txt
+restore_bloatware.ps1
+
+# Bundled platform-tools (download separately or ship inside release zip)
+platform-tools/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
