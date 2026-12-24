@@ -27,6 +27,7 @@ python -m PyInstaller `
     --clean `
     --onefile `
     --windowed `
+    --noupx `
     --name "HyperOS_Debloater" `
     --workpath $workDir `
     --specpath $specDir `
@@ -35,6 +36,12 @@ python -m PyInstaller `
     $entry
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 
+$exePath = Join-Path $rootDir "dist\HyperOS_Debloater.exe"
+$sumPath = Join-Path $rootDir "dist\SHA256SUMS.txt"
+$hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLower()
+"$hash  HyperOS_Debloater.exe" | Set-Content -Path $sumPath -Encoding ascii
+
 Write-Host "[3/3] Build complete!" -ForegroundColor Green
-Write-Host "Shareable EXE: $(Resolve-Path '.\dist\HyperOS_Debloater.exe')" -ForegroundColor Yellow
+Write-Host "Shareable EXE: $exePath" -ForegroundColor Yellow
+Write-Host "SHA-256 file:  $sumPath ($hash)" -ForegroundColor Yellow
 Write-Host "Tip: Place a 'platform-tools' folder next to the EXE so users don't even need ADB installed." -ForegroundColor Cyan

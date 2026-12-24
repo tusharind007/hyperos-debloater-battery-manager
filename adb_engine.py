@@ -43,7 +43,70 @@ class DeviceInfo:
     density: str = ""
     resolution: str = ""
     refresh_rate: str = ""
+    os_mode: str = ""
+    os_warning: str = ""
     error: str = ""
+
+
+_DISCONNECT_PATTERNS = (
+    "no devices/emulators found",
+    "device offline",
+    "protocol fault",
+    "error: closed",
+    "cannot connect to daemon",
+    "adb server didn't ack",
+)
+
+
+def is_disconnect_error(text: str) -> bool:
+    """Detect mid-operation USB drop or ADB transport loss."""
+    low = (text or "").lower()
+    if any(p in low for p in _DISCONNECT_PATTERNS):
+        return True
+    return bool(re.search(r"device\s+'[^']+'\s+not\s+found", low))
+
+
+def evaluate_device_compatibility(info: DeviceInfo) -> Tuple[str, str]:
+    """Return (os_mode, os_warning) based on brand, HyperOS version, and SDK.
+
+    Does not block execution; surfaces clear guidance for HyperOS 2/3,
+    older Android versions, or non-Xiaomi devices.
+    """
+    brand_low = (info.brand or "").lower()
+    is_xiaomi = brand_low in ("xiaomi", "poco", "redmi") or bool(info.hyperos_version)
+    try:
+        sdk = int(info.sdk) if info.sdk else 0
+    except ValueError:
+        sdk = 0
+
+    os_up = (info.hyperos_version or "").upper()
+    hyperos_major = 0
+    m = re.search(r"OS(\d+)", os_up)
+    if m:
+        hyperos_major = int(m.group(1))
+
+    if not is_xiaomi:
+        return (
+            "Generic Android",
+            f"Detected non-Xiaomi device ({info.brand or 'unknown'}). "
+            "Xiaomi-specific entries will be skipped; verify before changing settings.",
+        )
+    if sdk and sdk < 29:
+        return (
+            "Legacy Android",
+            f"Android SDK {sdk} is older than supported (Android 10+). "
+            "Suspend/standby-bucket actions may be unavailable.",
+        )
+    if hyperos_major >= 4 or sdk >= 37:
+        return ("HyperOS 4+ (Smart Suspend Mode)", "")
+    if hyperos_major in (1, 2, 3) or (29 <= sdk <= 36):
+        label = f"HyperOS {hyperos_major}" if hyperos_major else f"MIUI / Android {info.android_version or sdk}"
+        return (
+            f"{label} (Classic / Hybrid Mode)",
+            f"Running {label}. Tested primarily on HyperOS 4.0 / Android 17 — "
+            "Smart Debloat tries disable/uninstall first and falls back to suspend + appops if blocked.",
+        )
+    return ("HyperOS / MIUI", "")
 
 
 @dataclass
@@ -306,7 +369,12 @@ class AdbEngine:
                     status_map = {"2": "Charging", "3": "Discharging", "4": "Not charging", "5": "Full"}
                     info.battery_status = status_map.get(v, v)
 
+        info.os_mode, info.os_warning = evaluate_device_compatibility(info)
         return info
+
+    def is_device_online(self) -> bool:
+        """Quick check that at least one authorized device is still connected."""
+        return any(state == "device" for _, state in self.list_devices())
 
     def _is_protected_prefix(self, pkg: str) -> bool:
         for pref in self.db.get("protected_prefixes", []):
@@ -416,7 +484,10 @@ class AdbEngine:
         return entries
 
     def smart_debloat(self, entry: PackageEntry) -> Tuple[str, str]:
-        """Safely disable, uninstall, or suspend+restrict a single package on User 0."""
+        """Safely disable, uninstall, or suspend+restrict a single package on User 0.
+
+        Idempotent: re-running after a partial disconnect safely converges to the same state.
+        """
         pkg = entry.package
         if entry.protected_reason or entry.uid == 1000 or self._is_protected_prefix(pkg):
             return "SKIPPED", f"{pkg} is protected ({entry.protected_reason or 'system critical'})."
@@ -425,12 +496,16 @@ class AdbEngine:
         if not entry.is_system:
             _, out, err = self.shell(f"am force-stop --user {self.user_id} {pkg}; pm disable-user --user {self.user_id} {pkg}")
             text = f"{out} {err}".strip()
+            if is_disconnect_error(text):
+                return "DISCONNECTED", "USB connection lost during disable."
             if "new state: disabled" in text:
                 return "DISABLED", text
 
         # 2. Try pm uninstall -k --user 0 (works on MIUI/HyperOS 1-3; blocked on HyperOS 4)
         _, out, err = self.shell(f"am force-stop --user {self.user_id} {pkg}; pm uninstall -k --user {self.user_id} {pkg}")
         text = f"{out} {err}".strip()
+        if is_disconnect_error(text):
+            return "DISCONNECTED", "USB connection lost during uninstall attempt."
         if re.search(r"\bSuccess\b", out):
             return "UNINSTALLED", "Uninstalled for User 0 (reversible)."
 
@@ -445,6 +520,8 @@ class AdbEngine:
         )
         _, out2, err2 = self.shell(cmd, timeout=20)
         combined = f"{out2} {err2}".strip()
+        if is_disconnect_error(combined):
+            return "DISCONNECTED", "USB connection lost during suspend/appops."
         if "new suspended state: true" in combined:
             return "SUSPENDED", "HyperOS blocked uninstall; suspended + blocked background/wakelocks."
         return "FAILED", combined or text or "Action failed."
@@ -453,12 +530,18 @@ class AdbEngine:
         if self._is_protected_prefix(pkg):
             return "SKIPPED", f"{pkg} is protected."
         _, out, err = self.shell(f"pm uninstall -k --user {self.user_id} {pkg}")
+        combined = f"{out} {err}".strip()
+        if is_disconnect_error(combined):
+            return "DISCONNECTED", "USB connection lost."
         if re.search(r"\bSuccess\b", out):
             return "UNINSTALLED", "Success"
         return "FAILED", (err or out or "Failed").splitlines()[-1]
 
     def restore_package(self, pkg: str) -> Tuple[str, str]:
-        """Re-enable, reinstall-existing, unsuspend, and reset appops/standby bucket."""
+        """Re-enable, reinstall-existing, unsuspend, and reset appops/standby bucket.
+
+        Idempotent: safe to re-run even if only part of a previous restore finished.
+        """
         cmd = (
             f"cmd package install-existing --user {self.user_id} {pkg} >/dev/null 2>&1; "
             f"pm enable --user {self.user_id} {pkg} >/dev/null 2>&1; "
@@ -470,6 +553,8 @@ class AdbEngine:
         )
         _, out, err = self.shell(cmd, timeout=20)
         text = f"{out} {err}".strip()
+        if is_disconnect_error(text):
+            return "DISCONNECTED", "USB connection lost during restore."
         if "new suspended state: false" in text or not err:
             return "RESTORED", "Re-enabled / unsuspended & background limits reset."
         return "FAILED", text
@@ -497,8 +582,12 @@ class AdbEngine:
         return result
 
     def set_setting(self, namespace: str, key: str, value: str) -> Tuple[bool, str]:
-        self.shell(f"settings put {namespace} {key} {value}", timeout=10)
-        _, check, _ = self.shell(f"settings get {namespace} {key}", timeout=10)
+        _, _, err1 = self.shell(f"settings put {namespace} {key} {value}", timeout=10)
+        if is_disconnect_error(err1):
+            return False, "DISCONNECTED: USB connection lost while updating setting."
+        _, check, err2 = self.shell(f"settings get {namespace} {key}", timeout=10)
+        if is_disconnect_error(err2):
+            return False, "DISCONNECTED: USB connection lost while verifying setting."
         check = check.strip()
         if check == str(value):
             return True, f"{namespace}.{key} = {check}"
@@ -515,8 +604,12 @@ class AdbEngine:
         return sorted(set(pkgs))
 
     def remove_from_doze_whitelist(self, pkg: str) -> Tuple[bool, str]:
+        if self._is_protected_prefix(pkg):
+            return False, f"SKIPPED: {pkg} is protected from Doze whitelist removal."
         _, out, err = self.shell(f"dumpsys deviceidle whitelist -{pkg}", timeout=10)
         text = f"{out} {err}".strip()
+        if is_disconnect_error(text):
+            return False, "DISCONNECTED: USB connection lost."
         return ("Removed:" in text, text or "Done")
 
     def add_to_doze_whitelist(self, pkg: str) -> Tuple[bool, str]:

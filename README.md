@@ -1,6 +1,10 @@
 # HyperOS Debloater & Battery Manager
 
-A lightweight desktop GUI utility for **Xiaomi, POCO, and Redmi** phones — inspired by *Xiaomi ADB/Fastboot Tools* and upgraded for **HyperOS 4.0 / Android 17**.
+[![CI](https://github.com/tusharind007/hyperos-debloater-battery-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/tusharind007/hyperos-debloater-battery-manager/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/tusharind007/hyperos-debloater-battery-manager)](https://github.com/tusharind007/hyperos-debloater-battery-manager/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+HyperOS Debloater & Battery Manager is a desktop GUI utility for **Xiaomi, POCO, and Redmi** phones — inspired by *Xiaomi ADB/Fastboot Tools* and built for **HyperOS 4.0 / Android 17** (no root required).
 
 Built with pure **Python 3 + Tkinter** (zero third-party runtime packages required).
 
@@ -8,10 +12,12 @@ Built with pure **Python 3 + Tkinter** (zero third-party runtime packages requir
 
 ## Features
 - **3-Column Desktop Layout:** Device Info & live Status Log on the left · Tabbed Debloater / Restore / Battery & Doze / Health views in the center · Quick Tools & Display controls on the right.
-- **HyperOS 4.0 / Android 17 Ready:** On HyperOS 4, non-root `pm uninstall --user 0` and `pm disable-user` are blocked for system apps. The app automatically detects this and applies the safe reversible fallback: **`pm suspend` + `appops` (`RUN_IN_BACKGROUND`, `RUN_ANY_IN_BACKGROUND`, `WAKE_LOCK` = `ignore`) + standby bucket `restricted` + `force-stop`**.
+- **HyperOS 4.0 / Android 17 Smart Debloater:** When non-root `pm uninstall --user 0` and `pm disable-user` are blocked on system apps, the app automatically falls back to reversible **`pm suspend` + `appops` (`RUN_IN_BACKGROUND`, `RUN_ANY_IN_BACKGROUND`, `WAKE_LOCK` = `ignore`) + standby bucket `restricted` + `force-stop`**.
+- **HyperOS / Android Version Gating:** Detects HyperOS 4+, HyperOS 1–3 (classic/hybrid mode), older Android (<10), and non-Xiaomi devices, displaying clear compatibility notices in the Device Info panel and log.
 - **Safe by Design:**
-  - Never touches **Work Profiles** (strictly targets `User 0`).
-  - Auto-protects **shared `uid:1000`** packages and critical system services (`securitycenter`, `powerkeeper`, `core`, `finddevice`, `updater`, etc.).
+  - Strictly targets **`User 0`** — never touches Work Profiles (e.g. `User 10`).
+  - Auto-protects shared **`uid:1000`** packages and critical system prefixes (`android`, `com.android.phone`, `com.android.providers.*`, `com.miui.securitycenter`, `com.miui.powerkeeper`, `com.google.android.gms`, etc.) across debloat, uninstall, and Doze whitelist operations.
+- **Disconnect-Safe Batches:** Every command is idempotent; if USB drops mid-operation, the batch aborts cleanly, reports progress, and lets you reconnect and re-run safely.
 - **One-Click Safe Battery Preset:** Debloats Tier 1 ads/telemetry/Meta bloat, applies high-impact battery/privacy settings, and removes bloat from the **Doze Whitelist**.
 - **Backup & Restore:** Export/import full `.json` snapshots or restore any package in one click from the **Restore / Enabler** tab.
 - **Live Battery & CPU Diagnostics:** Spot runaway indexing (e.g. Google Photos after an OS update) and high screen-off drain.
@@ -20,13 +26,21 @@ Built with pure **Python 3 + Tkinter** (zero third-party runtime packages requir
 ---
 
 ## Quick Start (Windows EXE — No Python Needed)
-1. Download **`HyperOS_Debloater.exe`** from the [Releases](https://github.com/tusharind007/hyperos-debloater-battery-manager/releases) page.
-2. Install Android SDK Platform-Tools (`adb`) — or place a `platform-tools` folder right beside the `.exe`:
+1. Download **`HyperOS_Debloater.exe`** (and `SHA256SUMS.txt`) from the [Releases](https://github.com/tusharind007/hyperos-debloater-battery-manager/releases) page.
+2. Install Android SDK Platform-Tools (`adb`) — `adb.exe` is **not** bundled inside the `.exe`:
    ```powershell
    winget install --id Google.PlatformTools --exact --source winget
    ```
+   *(Or place a `platform-tools` folder right beside `HyperOS_Debloater.exe`.)*
 3. On your phone: enable **Developer Options** → turn on **USB Debugging**, connect via USB, and tap **Allow**.
 4. Double-click **`HyperOS_Debloater.exe`**.
+
+### ADB Lookup Order
+`adb_engine.py` looks for `adb` in this order:
+1. `platform-tools/adb(.exe)` next to `HyperOS_Debloater.exe` (or the project folder)
+2. `adb` in your system `PATH`
+3. Common WinGet / Android SDK install directories (`%LOCALAPPDATA%\Microsoft\WinGet\Packages\...`, `%LOCALAPPDATA%\Android\Sdk\platform-tools`, `C:\platform-tools`, etc.)
+4. Manual override anytime via **Device → Select Custom adb.exe...**
 
 ## Run From Source (Windows / macOS / Linux)
 1. **Prerequisites:** Python 3.10+ (with Tkinter) and `adb` (`platform-tools`).
@@ -34,27 +48,45 @@ Built with pure **Python 3 + Tkinter** (zero third-party runtime packages requir
 
 ---
 
-## Build a Shareable Standalone `.exe` (Windows)
-So friends/community members don't even need Python installed:
+## Antivirus False Positives & Integrity Verification
+Because this utility is an **unsigned, freshly built PyInstaller executable** that invokes `adb`, Windows Defender or third-party antivirus tools may occasionally display a generic heuristic warning.
+
+- Builds use PyInstaller **`--noupx`** (no UPX packer) to reduce false positives.
+- Every release ships with **`SHA256SUMS.txt`**. Verify your download in PowerShell:
+  ```powershell
+  Get-FileHash .\HyperOS_Debloater.exe -Algorithm SHA256
+  ```
+  Compare the output to the matching line in `SHA256SUMS.txt`.
+- If you prefer not to run a prebuilt binary, run directly from source (`python main.py`) or build locally with `build_exe.ps1`.
+
+## How to Verify This Is Safe
+The entire codebase is small, readable, and has **zero third-party runtime dependencies** — no network calls, no telemetry, no analytics, and no auto-updater.
+- [main.py](main.py) — Launches the Tk window (Windows DPI awareness only).
+- [gui.py](gui.py) — Desktop UI only; delegates all device actions to `adb_engine.py`.
+- [adb_engine.py](adb_engine.py) — Every ADB command issued by the app is visible here:
+  - **Read-only:** `adb devices`, `getprop`, `uptime`, `dumpsys battery|display|batterystats|cpuinfo|deviceidle|package`, `pm list packages|users`, `settings get`, `cmd appops get`, `wm density|size`.
+  - **User-triggered changes (User 0 only):** `pm disable-user`, `pm uninstall -k --user 0`, `pm suspend` / `pm unsuspend`, `pm enable`, `cmd package install-existing`, `cmd appops set` (`RUN_IN_BACKGROUND`, `RUN_ANY_IN_BACKGROUND`, `WAKE_LOCK`), `am set-standby-bucket`, `am force-stop`, `settings put`, `dumpsys deviceidle whitelist +/-`, `wm density|size`, `adb reboot`.
+- [packages_db.json](packages_db.json) — Curated package list, battery settings, and `protected_prefixes` blocklist.
+
+---
+
+## Build Locally (Windows)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build_exe.ps1
 ```
-Output: `dist\HyperOS_Debloater.exe`.
+Produces `dist\HyperOS_Debloater.exe` (built with `--noupx`) and `dist\SHA256SUMS.txt`.
 
-> **Tip:** Copy the `platform-tools` folder next to `HyperOS_Debloater.exe` in a zip archive, and anyone can extract and double-click it with zero setup!
-
----
-
-## Files
-- `main.py` — GUI launcher (with Windows DPI scaling support)
-- `gui.py` — 3-column Tkinter/ttk desktop interface
-- `adb_engine.py` — Thread-safe ADB wrapper & HyperOS 4.0 smart engine
-- `packages_db.json` — Editable curated Xiaomi/POCO/Meta bloatware & battery settings catalog
-- `Run_GUI.bat` — Windows double-click launcher
-- `build_exe.ps1` — PyInstaller standalone EXE builder
-- `LICENSE` — MIT License
+## Running Tests
+```bash
+python -m unittest discover -s tests -v
+```
 
 ---
+
+## Contributing & Changelog
+- See [CONTRIBUTING.md](CONTRIBUTING.md) to report bugs or submit tested package entries for your Xiaomi / POCO / Redmi model.
+- See [CHANGELOG.md](CHANGELOG.md) for release history.
+- Licensed under the [MIT License](LICENSE).
 
 ## Disclaimer
-Always keep a backup snapshot before modifying unfamiliar packages. Only User 0 packages are modified, and every action performed by this app is reversible. Use at your own discretion.
+Always export a JSON backup snapshot before modifying unfamiliar packages. Only User 0 packages are modified, and every action performed by this app is reversible. Use at your own discretion.

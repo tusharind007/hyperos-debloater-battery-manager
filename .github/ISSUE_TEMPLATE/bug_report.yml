@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a bug, crash, or unexpected behavior on your Xiaomi/POCO/Redmi device.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: device
+    attributes:
+      label: Device & OS details
+      description: Copy from the Device Info panel in the app.
+      placeholder: |
+        Model: POCO X7 Pro (rodin)
+        Android: 17 (SDK 37)
+        HyperOS: OS4.0.2.0.XOJINXM
+        App version: v1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and steps to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Status & Log output (optional)
+      render: text
+      description: Paste any relevant lines from the app's Status & Log box (remove your serial number if you prefer).

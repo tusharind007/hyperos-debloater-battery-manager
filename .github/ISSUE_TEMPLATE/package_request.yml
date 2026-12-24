@@ -1,0 +1,41 @@
+name: Package Database Request
+description: Suggest a Xiaomi/POCO/Redmi/HyperOS bloatware package to add or reclassify.
+title: "[Package]: "
+labels: ["package-db"]
+body:
+  - type: input
+    id: pkg
+    attributes:
+      label: Package name
+      placeholder: com.miui.example
+    validations:
+      required: true
+  - type: input
+    id: app_name
+    attributes:
+      label: Friendly app name
+      placeholder: Example Service
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Suggested tier
+      options:
+        - "Tier 1 — Ads, Telemetry & Diagnostics"
+        - "Tier 2 — Store, Promo & Optional Preinstalled"
+        - "Tier 3 — Optional Ecosystem / Cloud"
+        - "Protected — Should NEVER be removed"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Tested on & notes
+      placeholder: |
+        Device: POCO X7 Pro (rodin)
+        HyperOS / Android: OS4.0.2.0 / Android 17
+        UID (is it shared uid:1000?): No
+        Result of disabling/suspending: ...
+    validations:
+      required: true

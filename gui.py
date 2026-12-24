@@ -142,6 +142,7 @@ class HyperOSManagerApp:
             ("battery", "Battery:"),
             ("temp", "Temp:"),
             ("refresh", "Display:"),
+            ("mode", "Mode:"),
             ("users", "Profiles:"),
         ]
         for row_idx, (key, label) in enumerate(fields):
@@ -582,6 +583,8 @@ class HyperOSManagerApp:
                 return
 
             self.log(f"Connected: {info.market_name or info.model} ({info.codename}) — Android {info.android_version} / {info.hyperos_version}")
+            if info.os_warning:
+                self.log(f"COMPATIBILITY NOTICE: {info.os_warning}")
             self._set_progress(30)
 
             self.log("Scanning User 0 packages...")
@@ -629,8 +632,12 @@ class HyperOSManagerApp:
         self.info_vars["battery"].set(bat)
         self.info_vars["temp"].set(info.battery_temp or "—")
         self.info_vars["refresh"].set(f"{info.resolution} @ {info.refresh_rate}" if info.resolution else "—")
+        self.info_vars["mode"].set(info.os_mode or "—")
         self.info_vars["users"].set("\n".join(info.users) if info.users else "User 0")
-        self.conn_badge.configure(text="Device connected in ADB mode!", foreground="#027a48")
+        if info.os_warning:
+            self.conn_badge.configure(text=f"Connected — {info.os_mode} (see log)", foreground="#b54708")
+        else:
+            self.conn_badge.configure(text="Device connected in ADB mode!", foreground="#027a48")
 
         if info.density:
             self.dpi_var.set(info.density)
@@ -850,15 +857,23 @@ class HyperOSManagerApp:
 
         def _work() -> None:
             total = len(targets)
+            done_ok = 0
             for idx, entry in enumerate(targets, 1):
                 status, msg = self.engine.smart_debloat(entry)
                 self.log(f"[{status}] {entry.package}: {msg}")
+                if status == "DISCONNECTED":
+                    self.device_info.connected = False
+                    self._post(lambda: self._render_device_info(DeviceInfo(error="USB disconnected mid-batch. Reconnect & refresh.")))
+                    self.log(f"ABORTED after {done_ok}/{total} completed. Commands are idempotent — reconnect and re-run safely.")
+                    return
+                if status in ("DISABLED", "UNINSTALLED", "SUSPENDED"):
+                    done_ok += 1
                 self._set_progress(idx * 100 / total)
             self.debloat_checked.clear()
             self.all_packages = self.engine.scan_packages(include_all_installed=True)
             self._post(self._render_debloat_tree)
             self._post(self._render_restore_tree)
-            self.log("Debloat batch completed.")
+            self.log(f"Debloat batch completed ({done_ok}/{total} applied).")
 
         self._run_bg(_work)
 
@@ -881,6 +896,11 @@ class HyperOSManagerApp:
             for idx, pkg in enumerate(targets, 1):
                 status, msg = self.engine.uninstall_user0(pkg)
                 self.log(f"[{status}] {pkg}: {msg}")
+                if status == "DISCONNECTED":
+                    self.device_info.connected = False
+                    self._post(lambda: self._render_device_info(DeviceInfo(error="USB disconnected mid-batch. Reconnect & refresh.")))
+                    self.log("ABORTED: reconnect and re-run safely.")
+                    return
                 self._set_progress(idx * 100 / total)
             self.debloat_checked.clear()
             self.all_packages = self.engine.scan_packages(include_all_installed=True)
@@ -915,6 +935,11 @@ class HyperOSManagerApp:
             for idx, pkg in enumerate(targets, 1):
                 status, msg = self.engine.restore_package(pkg)
                 self.log(f"[{status}] {pkg}: {msg}")
+                if status == "DISCONNECTED":
+                    self.device_info.connected = False
+                    self._post(lambda: self._render_device_info(DeviceInfo(error="USB disconnected mid-restore. Reconnect & retry.")))
+                    self.log("ABORTED: restore is idempotent — reconnect and click Restore again.")
+                    return
                 self._set_progress(idx * 100 / total)
             self.restore_checked.clear()
             self.all_packages = self.engine.scan_packages(include_all_installed=True)
@@ -936,6 +961,10 @@ class HyperOSManagerApp:
             for idx, it in enumerate(targets, 1):
                 ok, msg = self.engine.set_setting(it["namespace"], it["key"], str(it["recommended"]))
                 self.log(f"[{'OK' if ok else 'LOCKED'}] {msg}")
+                if msg.startswith("DISCONNECTED:"):
+                    self.device_info.connected = False
+                    self._post(lambda: self._render_device_info(DeviceInfo(error="USB disconnected. Reconnect & refresh.")))
+                    return
                 self._set_progress(idx * 100 / len(targets))
             self.settings_checked.clear()
             self.settings_state = self.engine.get_battery_settings_state()
@@ -974,6 +1003,10 @@ class HyperOSManagerApp:
             for idx, pkg in enumerate(targets, 1):
                 ok, msg = self.engine.remove_from_doze_whitelist(pkg)
                 self.log(f"[{'DOZE' if ok else 'WARN'}] {msg}")
+                if msg.startswith("DISCONNECTED:"):
+                    self.device_info.connected = False
+                    self._post(lambda: self._render_device_info(DeviceInfo(error="USB disconnected. Reconnect & refresh.")))
+                    return
                 self._set_progress(idx * 100 / len(targets))
             self.doze_checked.clear()
             self.doze_whitelist = self.engine.get_doze_whitelist()
