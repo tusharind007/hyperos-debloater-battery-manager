@@ -6,11 +6,15 @@ Compatible with both `pytest` and zero-dependency `python -m unittest`.
 from __future__ import annotations
 
 import json
+import sys
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
 from adb_engine import (
+    PLATFORM_TOOLS_URLS,
     AdbEngine,
     DeviceInfo,
     PackageEntry,
@@ -153,6 +157,38 @@ class TestSafetyAndDisconnectHandling(unittest.TestCase):
         self.assertEqual(p.status_label, "Suspended + Restricted")
         p2 = PackageEntry("com.miui.bugreport", "BugReport", 1, "Diag", "", installed=True, protected_reason="UID 1000")
         self.assertEqual(p2.status_label, "Protected (UID 1000)")
+
+
+class TestPlatformToolsDownloader(unittest.TestCase):
+    def test_urls_are_official_google_https(self) -> None:
+        self.assertIn("win32", PLATFORM_TOOLS_URLS)
+        self.assertIn("darwin", PLATFORM_TOOLS_URLS)
+        self.assertIn("linux", PLATFORM_TOOLS_URLS)
+        for url in PLATFORM_TOOLS_URLS.values():
+            self.assertTrue(url.startswith("https://dl.google.com/android/repository/"), f"Unexpected URL: {url}")
+
+    def test_safe_extract_blocks_zip_slip(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            bad_zip = tmp / "evil.zip"
+            with zipfile.ZipFile(bad_zip, "w") as zf:
+                zf.writestr("../escape.txt", "boom")
+            dest = tmp / "out"
+            dest.mkdir()
+            with self.assertRaises(ValueError):
+                AdbEngine._safe_extract_zip(bad_zip, dest)
+
+    def test_safe_extract_valid_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            good_zip = tmp / "pt.zip"
+            exe = "adb.exe" if sys.platform == "win32" else "adb"
+            with zipfile.ZipFile(good_zip, "w") as zf:
+                zf.writestr(f"platform-tools/{exe}", "stub")
+            dest = tmp / "out"
+            dest.mkdir()
+            AdbEngine._safe_extract_zip(good_zip, dest)
+            self.assertTrue((dest / "platform-tools" / exe).is_file())
 
 
 if __name__ == "__main__":

@@ -2,6 +2,12 @@
 
 All notable changes to **HyperOS Debloater & Battery Manager** will be documented in this file.
 
+## [1.1.0] - 2026-12-24
+### Added
+- **One-click official Platform-Tools (ADB) downloader (Option A):** When ADB is missing, the app offers to download Google's official `platform-tools-latest-*.zip` directly from `https://dl.google.com/android/repository/` into `platform-tools/` beside the app (with zip-slip protection, writable-dir fallback to `%LOCALAPPDATA%\HyperOS_Debloater`, and executable bit restoration on macOS/Linux).
+- Added **Download Official ADB** button in Quick Tools / Device menu.
+- Added unit tests for official URL enforcement and zip-slip protection.
+
 ## [1.0.0] - 2026-12-24
 ### Added
 - 3-column Tkinter desktop GUI modeled after *Xiaomi ADB/Fastboot Tools* (Device Info + live log, tabbed manager, Quick Tools panel).

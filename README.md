@@ -27,20 +27,18 @@ Built with pure **Python 3 + Tkinter** (zero third-party runtime packages requir
 
 ## Quick Start (Windows EXE — No Python Needed)
 1. Download **`HyperOS_Debloater.exe`** (and `SHA256SUMS.txt`) from the [Releases](https://github.com/tusharind007/hyperos-debloater-battery-manager/releases) page.
-2. Install Android SDK Platform-Tools (`adb`) — `adb.exe` is **not** bundled inside the `.exe`:
-   ```powershell
-   winget install --id Google.PlatformTools --exact --source winget
-   ```
-   *(Or place a `platform-tools` folder right beside `HyperOS_Debloater.exe`.)*
+2. Double-click **`HyperOS_Debloater.exe`** — if ADB (`platform-tools`) isn't installed yet, the app offers a **one-click download directly from Google's official server** (`https://dl.google.com/android/repository/platform-tools-latest-windows.zip`, ~8 MB) into a `platform-tools/` folder beside the app.
+   *(Or install manually: `winget install --id Google.PlatformTools --exact --source winget`.)*
 3. On your phone: enable **Developer Options** → turn on **USB Debugging**, connect via USB, and tap **Allow**.
-4. Double-click **`HyperOS_Debloater.exe`**.
+4. Click **Refresh Device**.
 
 ### ADB Lookup Order
-`adb_engine.py` looks for `adb` in this order:
+`adb_engine.py` looks for `adb` in this order (and never bundles Google's binary inside the EXE):
 1. `platform-tools/adb(.exe)` next to `HyperOS_Debloater.exe` (or the project folder)
-2. `adb` in your system `PATH`
-3. Common WinGet / Android SDK install directories (`%LOCALAPPDATA%\Microsoft\WinGet\Packages\...`, `%LOCALAPPDATA%\Android\Sdk\platform-tools`, `C:\platform-tools`, etc.)
-4. Manual override anytime via **Device → Select Custom adb.exe...**
+2. User-writable fallback folder (`%LOCALAPPDATA%\HyperOS_Debloater\platform-tools` if the app folder is read-only)
+3. `adb` in your system `PATH`
+4. Common WinGet / Android SDK install directories (`%LOCALAPPDATA%\Microsoft\WinGet\Packages\...`, `%LOCALAPPDATA%\Android\Sdk\platform-tools`, `C:\platform-tools`, etc.)
+5. Manual override anytime via **Device → Select Custom adb.exe...**
 
 ## Run From Source (Windows / macOS / Linux)
 1. **Prerequisites:** Python 3.10+ (with Tkinter) and `adb` (`platform-tools`).
@@ -60,7 +58,7 @@ Because this utility is an **unsigned, freshly built PyInstaller executable** th
 - If you prefer not to run a prebuilt binary, run directly from source (`python main.py`) or build locally with `build_exe.ps1`.
 
 ## How to Verify This Is Safe
-The entire codebase is small, readable, and has **zero third-party runtime dependencies** — no network calls, no telemetry, no analytics, and no auto-updater.
+The entire codebase is small, readable, and has **zero third-party runtime dependencies** — no telemetry, no analytics, no auto-updater, and **zero background network calls** (the only network request in the entire app is `dl.google.com/android/repository/platform-tools-latest-*.zip`, triggered *only* when you explicitly click **Download Official ADB**).
 - [main.py](main.py) — Launches the Tk window (Windows DPI awareness only).
 - [gui.py](gui.py) — Desktop UI only; delegates all device actions to `adb_engine.py`.
 - [adb_engine.py](adb_engine.py) — Every ADB command issued by the app is visible here:

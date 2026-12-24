@@ -12,11 +12,22 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
+import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+
+PLATFORM_TOOLS_URLS: Dict[str, str] = {
+    "win32": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
+    "darwin": "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip",
+    "linux": "https://dl.google.com/android/repository/platform-tools-latest-linux.zip",
+}
 
 
 # Hide console windows on Windows when launched via GUI
@@ -173,14 +184,26 @@ class AdbEngine:
                 "doze_bloat_candidates": [],
             }
 
+    @staticmethod
+    def _resolve_install_dir() -> Path:
+        """Directory containing the executable (for --onefile) or source files."""
+        if getattr(sys, "frozen", False):
+            return Path(sys.executable).resolve().parent
+        return Path(__file__).resolve().parent
+
+    @staticmethod
+    def _fallback_tools_dir() -> Path:
+        """User-writable fallback directory if the app folder is read-only."""
+        if sys.platform == "win32":
+            base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+            return Path(base) / "HyperOS_Debloater"
+        return Path.home() / ".local" / "share" / "hyperos_debloater"
+
     @classmethod
     def find_adb(cls) -> Optional[str]:
-        """Locate adb executable across PATH, bundled folder, WinGet, and Android SDK."""
-        # 1. Bundled alongside script / exe (works for both --onefile and source runs)
+        """Locate adb executable across app folder, fallback folder, PATH, WinGet, and Android SDK."""
         exe_name = "adb.exe" if sys.platform == "win32" else "adb"
-        search_dirs = [cls._resolve_base_dir()]
-        if getattr(sys, "frozen", False):
-            search_dirs.insert(0, Path(sys.executable).resolve().parent)
+        search_dirs = [cls._resolve_install_dir(), cls._resolve_base_dir(), cls._fallback_tools_dir()]
         for base in search_dirs:
             for candidate in (base / "platform-tools" / exe_name, base / exe_name):
                 if candidate.is_file():
@@ -222,6 +245,107 @@ class AdbEngine:
 
     def set_adb_path(self, path: str) -> None:
         self.adb_path = path
+
+    @staticmethod
+    def _safe_extract_zip(zip_path: Path, dest_dir: Path) -> None:
+        """Extract zip archive while rejecting path-traversal (zip-slip) entries."""
+        dest_resolved = dest_dir.resolve()
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            for member in zf.infolist():
+                target = (dest_resolved / member.filename).resolve()
+                if not str(target).startswith(str(dest_resolved) + os.sep) and target != dest_resolved:
+                    raise ValueError(f"Unsafe archive path blocked: {member.filename}")
+            zf.extractall(dest_resolved)
+
+    def _pick_tools_parent_dir(self, preferred: Optional[Path] = None) -> Path:
+        candidates = [preferred] if preferred else [self._resolve_install_dir(), self._fallback_tools_dir()]
+        for cand in candidates:
+            if cand is None:
+                continue
+            try:
+                cand.mkdir(parents=True, exist_ok=True)
+                probe = cand / ".write_test_tmp"
+                probe.write_text("ok", encoding="utf-8")
+                probe.unlink()
+                return cand
+            except OSError:
+                continue
+        raise PermissionError("No writable folder available for platform-tools.")
+
+    def download_platform_tools(
+        self,
+        dest_parent: Optional[Path] = None,
+        progress_cb: Optional[Callable[[float, str], None]] = None,
+    ) -> Tuple[bool, str]:
+        """Download & extract official Google Android SDK Platform-Tools (no bundling/redistribution).
+
+        Only ever contacts https://dl.google.com/android/repository/ when explicitly called.
+        """
+        url = PLATFORM_TOOLS_URLS.get(sys.platform)
+        if not url or not url.startswith("https://dl.google.com/"):
+            return False, f"Unsupported platform for automatic download: {sys.platform}"
+
+        target_parent = self._pick_tools_parent_dir(dest_parent)
+        exe_name = "adb.exe" if sys.platform == "win32" else "adb"
+        tmp_zip: Optional[Path] = None
+
+        try:
+            if progress_cb:
+                progress_cb(5, f"Downloading from {url} ...")
+
+            fd, tmp_name = tempfile.mkstemp(prefix="platform-tools-", suffix=".zip")
+            os.close(fd)
+            tmp_zip = Path(tmp_name)
+
+            req = urllib.request.Request(url, headers={"User-Agent": "HyperOS-Debloater/1.1"})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(tmp_zip, "wb") as fh:
+                total = int(resp.headers.get("Content-Length") or 0)
+                downloaded = 0
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    downloaded += len(chunk)
+                    if progress_cb and total > 0:
+                        pct = min(80.0, (downloaded / total) * 80.0)
+                        mb_done = downloaded / (1024 * 1024)
+                        mb_tot = total / (1024 * 1024)
+                        progress_cb(pct, f"Downloading Platform-Tools: {mb_done:.1f} / {mb_tot:.1f} MB")
+
+            if progress_cb:
+                progress_cb(85, f"Extracting into {target_parent / 'platform-tools'} ...")
+
+            self._safe_extract_zip(tmp_zip, target_parent)
+
+            adb_bin = target_parent / "platform-tools" / exe_name
+            if not adb_bin.is_file():
+                return False, "Downloaded archive did not contain platform-tools/adb."
+
+            if sys.platform != "win32":
+                for name in ("adb", "fastboot"):
+                    p = adb_bin.parent / name
+                    if p.is_file():
+                        p.chmod(p.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+            self.adb_path = str(adb_bin)
+            if progress_cb:
+                progress_cb(95, "Verifying ADB binary...")
+            rc, ver_out, ver_err = self.run(["version"], timeout=10)
+            if rc != 0:
+                return False, f"ADB verification failed: {ver_err or ver_out}"
+            first_line = ver_out.splitlines()[0] if ver_out else "ADB ready"
+            if progress_cb:
+                progress_cb(100, f"Installed: {first_line}")
+            return True, f"Installed {first_line} at {adb_bin}"
+        except Exception as exc:
+            return False, f"Failed to download Platform-Tools: {exc}"
+        finally:
+            if tmp_zip and tmp_zip.exists():
+                try:
+                    tmp_zip.unlink()
+                except OSError:
+                    pass
 
     def run(self, args: List[str], timeout: int = 25) -> Tuple[int, str, str]:
         if not self.adb_path:

@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, Optional, Set
 from adb_engine import AdbEngine, DeviceInfo, PackageEntry
 
 APP_TITLE = "HyperOS Debloater & Battery Manager"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 UNCHECKED = "☐"
 CHECKED = "☑"
@@ -34,6 +34,7 @@ class HyperOSManagerApp:
         self.engine = AdbEngine()
         self.ui_queue: "queue.Queue[Callable[[], None]]" = queue.Queue()
         self.busy = False
+        self._prompted_adb_download = False
 
         # In-memory state
         self.device_info = DeviceInfo()
@@ -92,6 +93,7 @@ class HyperOSManagerApp:
         device_menu.add_command(label="Refresh Device & Packages", command=self.refresh_all)
         device_menu.add_command(label="Restart ADB Server", command=self.action_restart_adb)
         device_menu.add_separator()
+        device_menu.add_command(label="Download Official ADB (Platform-Tools)...", command=self.action_download_adb)
         device_menu.add_command(label="Select Custom adb.exe...", command=self.action_select_adb)
         device_menu.add_separator()
         device_menu.add_command(label="Reboot System", command=lambda: self.action_reboot(""))
@@ -496,6 +498,7 @@ class HyperOSManagerApp:
         dev_f = ttk.LabelFrame(right, text="Device Actions", padding=8)
         dev_f.grid(row=3, column=0, sticky="ew", pady=(0, 8))
         ttk.Button(dev_f, text="Refresh Device", style="Tool.TButton", command=self.refresh_all).pack(fill=tk.X, pady=2)
+        ttk.Button(dev_f, text="Download Official ADB", style="Tool.TButton", command=self.action_download_adb).pack(fill=tk.X, pady=2)
         ttk.Button(dev_f, text="Restart ADB Server", style="Tool.TButton", command=self.action_restart_adb).pack(fill=tk.X, pady=2)
         ttk.Button(dev_f, text="Reboot Phone", style="Tool.TButton", command=lambda: self.action_reboot("")).pack(fill=tk.X, pady=2)
 
@@ -580,6 +583,9 @@ class HyperOSManagerApp:
 
             if not info.connected:
                 self.log(info.error or "Device not connected.")
+                if not self.engine.adb_path and not self._prompted_adb_download:
+                    self._prompted_adb_download = True
+                    self._post(self._prompt_missing_adb)
                 return
 
             self.log(f"Connected: {info.market_name or info.model} ({info.codename}) — Android {info.android_version} / {info.hyperos_version}")
@@ -1175,6 +1181,43 @@ class HyperOSManagerApp:
             self.log("Restarting ADB server...")
             _, msg = self.engine.restart_server()
             self.log(msg)
+        self._run_bg(_work)
+
+    def _prompt_missing_adb(self) -> None:
+        if messagebox.askyesno(
+            APP_TITLE,
+            "Android SDK Platform-Tools (ADB) was not found on your system.\n\n"
+            "Download the official latest release directly from Google (dl.google.com, ~8 MB)?\n"
+            "It will be saved in a 'platform-tools' folder next to this app.",
+        ):
+            self.action_download_adb()
+
+    def action_download_adb(self) -> None:
+        if self.engine.adb_path:
+            if not messagebox.askyesno(
+                APP_TITLE,
+                f"ADB is already available at:\n{self.engine.adb_path}\n\n"
+                "Download/update the official Google Platform-Tools beside this app anyway?",
+            ):
+                return
+
+        def _work() -> None:
+            last_pct = [-1]
+
+            def _prog(pct: float, msg: str) -> None:
+                self._set_progress(pct)
+                bucket = int(pct // 20)
+                if bucket != last_pct[0] or pct >= 85 or pct <= 5:
+                    last_pct[0] = bucket
+                    self.log(msg)
+
+            ok, msg = self.engine.download_platform_tools(progress_cb=_prog)
+            self.log(f"[{'OK' if ok else 'ERROR'}] {msg}")
+            if ok:
+                self._post(self.refresh_all)
+            else:
+                self._post(lambda: messagebox.showerror(APP_TITLE, msg))
+
         self._run_bg(_work)
 
     def action_select_adb(self) -> None:
