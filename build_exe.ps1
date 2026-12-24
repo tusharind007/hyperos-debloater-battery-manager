@@ -19,21 +19,28 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "[2/3] Building standalone EXE..." -ForegroundColor Cyan
 $workDir = Join-Path $env:TEMP "hyperos_pyi_build"
 $specDir = Join-Path $env:TEMP "hyperos_pyi_spec"
-$rootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$dbFile  = Join-Path $rootDir "packages_db.json"
-$entry   = Join-Path $rootDir "main.py"
-python -m PyInstaller `
-    --noconfirm `
-    --clean `
-    --onefile `
-    --windowed `
-    --noupx `
-    --name "HyperOS_Debloater" `
-    --workpath $workDir `
-    --specpath $specDir `
-    --distpath (Join-Path $rootDir "dist") `
-    --add-data "${dbFile};." `
-    $entry
+$rootDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
+$dbFile   = Join-Path $rootDir "packages_db.json"
+$iconFile = Join-Path $rootDir "assets\app.ico"
+$entry    = Join-Path $rootDir "main.py"
+$pyiArgs = @(
+    "-m", "PyInstaller",
+    "--noconfirm",
+    "--clean",
+    "--onefile",
+    "--windowed",
+    "--noupx",
+    "--name", "HyperOS_Debloater",
+    "--workpath", $workDir,
+    "--specpath", $specDir,
+    "--distpath", (Join-Path $rootDir "dist"),
+    "--add-data", "${dbFile};."
+)
+if (Test-Path $iconFile) {
+    $pyiArgs += @("--icon", $iconFile, "--add-data", "${iconFile};assets")
+}
+$pyiArgs += $entry
+python @pyiArgs
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 
 $exePath = Join-Path $rootDir "dist\HyperOS_Debloater.exe"

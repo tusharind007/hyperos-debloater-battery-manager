@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="assets/app.png" alt="HyperOS Debloater & Battery Manager Icon" width="72" />
+</p>
+
 # HyperOS Debloater & Battery Manager
 
 [![CI](https://github.com/tusharind007/hyperos-debloater-battery-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/tusharind007/hyperos-debloater-battery-manager/actions/workflows/ci.yml)

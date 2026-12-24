@@ -32,6 +32,7 @@ class HyperOSManagerApp:
         self.root.minsize(1060, 650)
 
         self.engine = AdbEngine()
+        self._apply_window_icon()
         self.ui_queue: "queue.Queue[Callable[[], None]]" = queue.Queue()
         self.busy = False
         self._prompted_adb_download = False
@@ -56,6 +57,15 @@ class HyperOSManagerApp:
         self.root.after(200, self.refresh_all)
 
     # ------------------------------------------------------------------ Styling
+    def _apply_window_icon(self) -> None:
+        ico = self.engine.base_dir / "assets" / "app.ico"
+        if not ico.is_file():
+            return
+        try:
+            self.root.iconbitmap(default=str(ico))
+        except Exception:
+            pass
+
     def _setup_style(self) -> None:
         style = ttk.Style(self.root)
         available = style.theme_names()
